@@ -1,0 +1,695 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NMR Exchange Simulator</title>
+<style>
+/* Layout: one narrow column. The system (equation, K, table) on top, then the stacked
+   titration spectra with the exchange-rate slider directly underneath, within thumb reach. */
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --field:#f0f2f6; --line:#d6dce5;
+  --fg:#18202d; --muted:#5b6677; --on-accent:#ffffff;
+  --h:#1b62d6; --g:#d5372f; --hg:#12783a;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11141a; --card:#191e27; --field:#222935; --line:#313a49;
+    --fg:#e9edf3; --muted:#9aa6b8; --on-accent:#0d1118;
+    --h:#62a6ff; --g:#ff6f66; --hg:#4fcb8d; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11141a; --card:#191e27; --field:#222935; --line:#313a49;
+  --fg:#e9edf3; --muted:#9aa6b8; --on-accent:#0d1118;
+  --h:#62a6ff; --g:#ff6f66; --hg:#4fcb8d; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.4 var(--font);
+  padding-block:16px 28px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:620px; margin:0 auto; display:grid; gap:12px}
+.h{color:var(--h)} .g{color:var(--g)} .hg{color:var(--hg)}
+
+h1{margin:0; font-size:1.15rem; font-weight:650; letter-spacing:-.005em; line-height:1.1}
+@media (max-width:480px){ h1{font-size:.95rem} h1 span{display:block} }
+.mhz{display:flex; align-items:center; gap:5px; font-size:.85rem; color:var(--muted); white-space:nowrap}
+.mhz input[type=number]{width:3.4em; padding:3px 2px}
+header{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 8px}
+.eq{margin:0; font-size:1.25rem; font-weight:700; letter-spacing:.03em; white-space:nowrap; color:var(--fg)}
+.eq .arrows{display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; line-height:.75; font-weight:400; color:var(--muted); margin:0 .12em; padding-bottom:.35em}
+.eq .arrows i{font:italic 600 .55em/1 Georgia,"Times New Roman",serif; color:var(--fg)}
+
+.card{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px}
+
+input[type=number]{
+  width:100%; min-width:0; font:inherit; font-size:16px; font-variant-numeric:tabular-nums;
+  text-align:center; color:var(--fg); background:var(--field);
+  border:1px solid var(--line); border-radius:9px; padding:5px 2px;
+}
+input[type=number]:focus-visible, button:focus-visible, input[type=range]:focus-visible{
+  outline:2px solid var(--hg); outline-offset:2px;
+}
+
+.setup{display:flex; align-items:stretch; gap:8px}
+.setup table{flex:0 0 64%; width:64%}
+.profile{flex:1 1 0; min-width:0; position:relative}
+.profile canvas{position:absolute; left:0; top:0; width:100%; height:100%}
+table{width:100%; border-collapse:collapse; table-layout:fixed}
+th,td{padding:3px 2px; text-align:center}
+col.sp{width:1.6em}
+tbody th{font-size:1.25rem; font-weight:700}
+thead th, tr.sub th{font-size:.74rem; font-weight:600; color:var(--muted); line-height:1.15; padding-bottom:3px}
+thead th span, tr.sub th span{font-weight:400; display:inline-block}
+tbody.sys tr:last-child > *{padding-bottom:7px}
+tr.sub th{padding-top:6px; border-top:1px solid var(--line)}
+td .seg{display:flex}
+td .seg button{flex:1; min-width:0}
+.tag{
+  display:block; padding:5px 0; border:1px dashed var(--line); border-radius:9px;
+  font-size:.8rem; line-height:22px; font-style:italic; color:var(--muted);
+}
+.seg{display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden}
+.seg button{
+  font:inherit; font-weight:700; min-width:42px; min-height:34px; border:0; cursor:pointer;
+  background:var(--field); color:var(--muted);
+}
+.seg button[aria-pressed="true"]{color:var(--on-accent)}
+#titH[aria-pressed="true"]{background:var(--h)}
+#titG[aria-pressed="true"]{background:var(--g)}
+
+#cw{position:relative}
+.zoom{position:absolute; right:0; bottom:0; display:flex; align-items:center; gap:3px}
+.zoom button{
+  width:28px; height:28px; border-radius:50%; border:1px solid var(--line); cursor:pointer;
+  background:var(--field); color:var(--fg); font:inherit; font-size:1.1rem; line-height:1; padding:0;
+}
+.zoom button:disabled{opacity:.35; cursor:default}
+.zoom output{min-width:2.7em; text-align:center; font-size:.82rem; font-variant-numeric:tabular-nums; color:var(--fg)}
+canvas{display:block; width:100%; touch-action:pan-y}
+
+.rate{margin-top:6px; padding-top:8px; border-top:1px solid var(--line)}
+.readout{display:flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:0 14px; margin-bottom:2px}
+.rate output{font-size:.9rem; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap}
+.rate output i{font-family:Georgia,"Times New Roman",serif}
+.rate output small{font-size:.85em; font-weight:400; color:var(--muted)}
+/* the words naming the two ends of a slider stand upright beside it, so they cost no height */
+.scale{display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; column-gap:2px}
+.end{writing-mode:vertical-rl; font-size:.75rem; font-weight:600; line-height:1; letter-spacing:.03em; color:var(--muted)}
+.end.l{transform:rotate(180deg)}
+/* decade ticks: 15px side inset = half the thumb, so a tick sits where the thumb centre lands */
+.ticklabels{position:relative; height:1.2rem; margin:0 15px; font-size:.78rem; color:var(--muted); font-variant-numeric:tabular-nums}
+.ticklabels span{position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; line-height:1.2rem}
+.ticklabels sup{font-size:.75em; line-height:0}
+.slider{position:relative}
+.ticks{position:absolute; top:0; bottom:0; left:15px; right:15px; pointer-events:none}
+.ticks i{position:absolute; width:1px; height:13px; margin-left:-.5px; background:var(--muted); opacity:.65}
+.ticks i.t{top:1px}
+.ticks i.b{bottom:1px}
+.slider input[type=range]{position:relative; display:block; height:36px}
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:40px; margin:0; background:transparent; cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px; background:transparent}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; appearance:none; box-sizing:border-box; width:30px; height:30px; margin-top:-12px; border-radius:50%;
+  background:var(--fg); border:3px solid var(--card); box-shadow:0 0 0 1px var(--line);
+}
+input[type=range]::-moz-range-track{height:6px; background:transparent}
+.track{position:absolute; left:0; right:0; top:50%; height:6px; margin-top:-3px; border-radius:3px; background:var(--line); pointer-events:none}
+input[type=range]::-moz-range-thumb{
+  box-sizing:border-box; width:30px; height:30px; border-radius:50%;
+  background:var(--fg); border:3px solid var(--card); box-shadow:0 0 0 1px var(--line);
+}
+.notes{padding:0 2px; font-size:.82rem; line-height:1.45; color:var(--muted)}
+.notes summary{cursor:pointer; font-weight:600; padding:4px 0; width:fit-content}
+.notes p{margin:4px 0 0; max-width:65ch}
+.notes i{font-family:Georgia,"Times New Roman",serif}
+</style>
+
+<main class="wrap">
+  <header>
+    <h1>NMR exchange <span>simulator</span></h1>
+    <p class="eq"><span class="h">H</span> + <span class="g">G</span> <span class="arrows"><i>k</i>⇌</span> <span class="hg">HG</span></p>
+    <label class="mhz" for="mhz"><input type="number" id="mhz" inputmode="decimal" step="100" value="600" aria-label="Spectrometer frequency in MHz"> MHz</label>
+  </header>
+
+  <section class="card setup" aria-label="Host and guest">
+    <table>
+      <colgroup><col class="sp"><col><col><col></colgroup>
+      <thead>
+        <tr><th></th><th>c<sub>0</sub> <span>(mM)</span></th><th>δ free <span>(ppm)</span></th><th>δ bound <span>(ppm)</span></th></tr>
+      </thead>
+      <tbody class="sys">
+        <tr>
+          <th class="h" scope="row">H</th>
+          <td><input type="number" id="c0H" inputmode="decimal" step="0.1" value="1.0" aria-label="Concentration of H in mM" hidden><span class="tag" id="tagH">titrant</span></td>
+          <td><input type="number" id="dHf" inputmode="decimal" step="0.1" value="8.0" aria-label="Shift of free H"></td>
+          <td><input type="number" id="dHb" inputmode="decimal" step="0.1" value="6.0" aria-label="Shift of bound H"></td>
+        </tr>
+        <tr>
+          <th class="g" scope="row">G</th>
+          <td><input type="number" id="c0G" inputmode="decimal" step="0.1" value="1.0" aria-label="Concentration of G in mM"><span class="tag" id="tagG" hidden>titrant</span></td>
+          <td><input type="number" id="dGf" inputmode="decimal" step="0.1" value="7.0" aria-label="Shift of free G"></td>
+          <td><input type="number" id="dGb" inputmode="decimal" step="0.1" value="5.7" aria-label="Shift of bound G"></td>
+        </tr>
+      </tbody>
+      <tbody>
+        <tr class="sub"><th></th><th>titrant</th><th>up to <span>(equiv)</span></th><th>step <span>(equiv)</span></th></tr>
+        <tr>
+          <th></th>
+          <td><div class="seg" role="group" aria-label="Titrant">
+            <button type="button" id="titH" aria-pressed="true">H</button>
+            <button type="button" id="titG" aria-pressed="false">G</button>
+          </div></td>
+          <td><input type="number" id="maxEq" inputmode="decimal" step="0.1" value="1.2" aria-label="Maximum equivalents of titrant"></td>
+          <td><input type="number" id="stepEq" inputmode="decimal" step="0.1" value="0.2" aria-label="Step between spectra, in equivalents"></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="profile" id="epw"><canvas id="ep" role="img" aria-label="Energy profile of H + G to HG, with the activation free energy and the free energy of binding"></canvas></div>
+  </section>
+
+  <section class="card" aria-label="Spectra">
+    <div id="cw">
+      <canvas id="cv" role="img" aria-label="Stacked simulated NMR spectra of the titration"></canvas>
+      <div class="zoom" role="group" aria-label="Peak height">
+        <button type="button" id="zOut" aria-label="Lower the peaks">−</button>
+        <output id="zVal">×1</output>
+        <button type="button" id="zIn" aria-label="Raise the peaks">+</button>
+      </div>
+    </div>
+    <div class="rate">
+      <div class="readout"><output id="kOut" for="rate"></output><output id="gOut" for="rate"></output></div>
+      <div class="scale">
+        <span class="end l">slow</span>
+        <div>
+          <div class="ticklabels" aria-hidden="true"></div>
+          <div class="slider">
+            <div class="track"></div>
+            <div class="ticks" aria-hidden="true"></div>
+            <input type="range" id="rate" min="0" max="1" step="0.005" value="0" aria-label="Forward rate constant k, from slow to fast exchange">
+          </div>
+          <div class="ticklabels" aria-hidden="true"></div>
+        </div>
+        <span class="end">fast</span>
+      </div>
+    </div>
+    <div class="rate">
+      <div class="readout"><output id="affOut" for="logK"></output><output id="dg0Out" for="logK"></output></div>
+      <div class="scale">
+        <span class="end l">weak</span>
+        <div>
+          <div class="ticklabels" aria-hidden="true"></div>
+          <div class="slider">
+            <div class="track"></div>
+            <div class="ticks" aria-hidden="true"></div>
+            <input type="range" id="logK" min="1" max="8" step="0.1" value="4" aria-label="Binding constant K, logarithmic scale">
+          </div>
+          <div class="ticklabels" aria-hidden="true"></div>
+        </div>
+        <span class="end">strong</span>
+      </div>
+    </div>
+  </section>
+
+  <details class="notes">
+    <summary>Notes</summary>
+    <p><i>k</i> is the rate constant of the forward reaction, H + G → HG; the reverse rate constant is <i>k</i> / <i>K</i>.
+  Its scale moves with <i>K</i> so that the middle of the slider is always coalescence, and the slider stops where Δ<i>G</i><sup>‡</sup> would fall below zero.
+  Δ<i>G</i><sup>‡</sup> is its free energy of activation from the Eyring equation, and Δ<i>G</i>° = −<i>RT</i> ln <i>K</i>, both at 25 °C (1 M standard state).
+  Each species gives one singlet with a 3 Hz linewidth.
+  In slow exchange the signals of the bound species are green, and the dot above each tells whose it is, blue for H and red for G. Once free and bound average into one signal, it keeps the colour of its molecule.</p>
+  </details>
+</main>
+
+<script>
+(function(){
+'use strict';
+var LW  = 3;                   // natural linewidth (FWHM, Hz)
+var R2  = Math.PI * LW;        // transverse relaxation rate (s^-1)
+var TAU = 2 * Math.PI;
+var ZOOMS = [1, 4, 16, 64, 256];
+
+var $ = function(id){ return document.getElementById(id); };
+var cv = $('cv'), cw = $('cw'), ctx = cv.getContext('2d');
+
+var S = { titrant:'H', zoom:0, c0H:1, c0G:1, dHf:8, dHb:6, dGf:7, dGb:5.7, mhz:600, logK:4, maxEq:1.2, stepEq:0.2,
+          pos:0, logk:3.5 };   // pos: rate slider, 0 = slow, 0.5 = coalescence, 1 = fast; logk follows from it
+var LIM = { c0H:[0.001,1000], c0G:[0.001,1000], dHf:[-20,30], dHb:[-20,30], dGf:[-20,30], dGb:[-20,30],
+            logK:[1,8], maxEq:[0.1,20], stepEq:[0.01,20], mhz:[10,2000] };
+
+/* ---------- chemistry ---------- */
+
+// [HG] for H + G <=> HG, concentrations in M, K in M^-1
+function bound(H0, G0, K){
+  if (H0 <= 0 || G0 <= 0) return 0;
+  var b = H0 + G0 + 1 / K;
+  return 2 * H0 * G0 / (b + Math.sqrt(b * b - 4 * H0 * G0));
+}
+
+// Two-site exchange lineshape (Bloch-McConnell), free <-> bound, for one singlet.
+// pb: bound fraction, kfb / kbf: free->bound and bound->free rates (s^-1), nu in Hz.
+function lineshape(nu, nuF, nuB, pb, kfb, kbf){
+  var x = TAU * (nu - nuF), y = TAU * (nu - nuB), kex = kfb + kbf;
+  var nr = R2 + kex, ni = (1 - pb) * y + pb * x;
+  var dr = R2 * R2 - x * y + R2 * kex, di = R2 * (x + y) + x * kbf + y * kfb;
+  return (nr * dr + ni * di) / (dr * dr + di * di);
+}
+
+// Equivalents of titrant for the stacked spectra: 0, step, 2·step … stopping at the last
+// multiple of the step that does not exceed the maximum (1.4 with a step of 0.3 stops at 1.2).
+var MAXSTEPS = 20;
+function stepEff(){ return Math.max(S.stepEq, Math.ceil(S.maxEq / MAXSTEPS * 1000) / 1000); }
+function eqList(){
+  var s = stepEff(), n = Math.floor(S.maxEq / s + 1e-9), out = [], i;
+  for (i = 0; i <= n; i++) out.push(+(i * s).toFixed(4));
+  return out;
+}
+
+/* ---------- drawing ---------- */
+
+function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function trim(v){ return String(+v.toFixed(3)); }
+
+// colours: "#rrggbb" -> [r, g, b], and a blend of two of them
+function rgb(hex){
+  var h = hex.replace('#', '');
+  if (h.length === 3) h = h.replace(/./g, '$&$&');
+  var n = parseInt(h, 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
+}
+function blend(c1, c2, t){
+  var a = rgb(c1), b = rgb(c2);
+  return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' + Math.round(a[1] + (b[1] - a[1]) * t) + ',' +
+         Math.round(a[2] + (b[2] - a[2]) * t) + ')';
+}
+// How far free and bound have merged into one averaged signal: 0 in slow exchange, 1 in fast
+// exchange, passing 0.5 where the exchange rate equals the coalescence rate sqrt(2)·π·Δν.
+function merged(kex, dppm){
+  var dnu = Math.abs(dppm) * S.mhz;
+  if (!(dnu > 0)) return 1;
+  var r = kex / (Math.SQRT2 * Math.PI * dnu);
+  var t = (Math.log10(r) - Math.log10(0.4)) / (Math.log10(2.5) - Math.log10(0.4));
+  t = Math.min(1, Math.max(0, t));
+  return t * t * (3 - 2 * t);
+}
+
+var raf = 0;
+function schedule(){ if (!raf) raf = requestAnimationFrame(draw); }
+
+// Energy profile H + G -> [TS] -> HG, to scale: the barrier follows the rate slider (ΔG‡) and
+// the depth of the HG well follows the binding slider (ΔG°). Reference: H + G at zero.
+var ep = $('ep'), epw = $('epw'), ectx = ep.getContext('2d');
+function drawProfile(){
+  var W = epw.clientWidth, H = epw.clientHeight;
+  if (W < 40 || H < 60) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 3), c = ectx;
+  var cwid = Math.round(W * dpr), chei = Math.round(H * dpr);
+  if (ep.width !== cwid || ep.height !== chei){ ep.width = cwid; ep.height = chei; }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  var col = { h:css('--h'), g:css('--g'), hg:css('--hg'), fg:css('--fg'), muted:css('--muted') };
+  var font = css('--font') || 'sans-serif';
+  var gAct = Math.max(0, eyring(Math.pow(10, S.logk))), g0 = dG0(S.logK);
+  var GMAX = 17, GMIN = -11.5, padT = 17, padB = 30;
+  var sc = (H - padT - padB) / (GMAX - GMIN);
+  function Y(g){ return padT + (GMAX - Math.max(GMIN, Math.min(GMAX, g))) * sc; }
+  var y0 = Y(0), yT = Y(gAct), yP = Y(g0);
+  var xA = 3, xB = W * 0.27, xT = W * 0.5, xC = W * 0.73, xD = W - 3, d = (xT - xB) * 0.55, xP = (xC + xD) / 2;
+
+  // zero line
+  c.lineWidth = 1; c.strokeStyle = col.muted; c.globalAlpha = 0.6; c.setLineDash([3, 3]);
+  c.beginPath(); c.moveTo(xB, Math.round(y0) + 0.5); c.lineTo(xD, Math.round(y0) + 0.5); c.stroke();
+  c.setLineDash([]); c.globalAlpha = 1;
+
+  // the profile itself
+  c.lineWidth = 2; c.strokeStyle = col.fg; c.lineJoin = 'round'; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(xA, y0); c.lineTo(xB, y0);
+  c.bezierCurveTo(xB + d, y0, xT - d, yT, xT, yT);
+  c.bezierCurveTo(xT + d, yT, xC - d, yP, xC, yP);
+  c.lineTo(xD, yP); c.stroke();
+
+  // the two free energies, as arrows from the zero line
+  function arrow(x, ya, yb){
+    var len = Math.abs(yb - ya), s = yb < ya ? -1 : 1, hd = Math.min(5, len / 2);
+    c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb - s * 1); c.stroke();
+    if (len > 4){ c.beginPath(); c.moveTo(x - hd * 0.7, yb - s * (hd + 1)); c.lineTo(x, yb - s * 1); c.lineTo(x + hd * 0.7, yb - s * (hd + 1)); c.stroke(); }
+  }
+  c.lineWidth = 1.5; c.strokeStyle = col.fg;
+  arrow(xT, y0, yT);
+  arrow(xP, y0, yP);
+
+  c.textBaseline = 'alphabetic'; c.fillStyle = col.fg;
+  c.font = '700 11px ' + font; c.textAlign = 'center';
+  var lab = 'ΔG‡ ' + signed(gAct), half = c.measureText(lab).width / 2;
+  c.fillText(lab, Math.max(half + 1, Math.min(W - half - 1, xT)), yT - 6);
+  c.textAlign = 'right';
+  c.fillText('ΔG° ' + signed(g0), W - 1, yP + 26);
+
+  // species
+  c.font = '700 12px ' + font; c.textAlign = 'left';
+  var x = xA, w;
+  c.fillStyle = col.h; c.fillText('H', x, y0 + 13); x += c.measureText('H').width + 2;
+  c.fillStyle = col.muted; c.font = '500 11px ' + font; c.fillText('+', x, y0 + 13); x += c.measureText('+').width + 2;
+  c.fillStyle = col.g; c.font = '700 12px ' + font; c.fillText('G', x, y0 + 13);
+  c.fillStyle = col.hg; c.textAlign = 'right'; c.fillText('HG', W - 1, yP + 13);
+}
+
+function draw(){
+  raf = 0;
+  drawProfile();
+  var W = cw.clientWidth;
+  if (!W) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 3);
+  var eqs = eqList(), n = eqs.length;
+  var rowH = Math.max(20, Math.min(50, Math.round(290 / n)));
+  var padL = 34, padR = 10, topH = 42, axH = 47;
+  var Hpx = topH + n * rowH + axH;
+  var cwid = Math.round(W * dpr), chei = Math.round(Hpx * dpr);
+  if (cv.width !== cwid || cv.height !== chei){ cv.width = cwid; cv.height = chei; cv.style.height = Hpx + 'px'; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, Hpx);
+
+  var col = { h:css('--h'), g:css('--g'), hg:css('--hg'), fg:css('--fg'), muted:css('--muted'),
+              line:css('--line'), card:css('--card') };
+  var font = css('--font') || 'sans-serif';
+
+  var plotW = W - padL - padR;
+  var dmin = Math.min(S.dHf, S.dHb, S.dGf, S.dGb), dmax = Math.max(S.dHf, S.dHb, S.dGf, S.dGb);
+  var pad = Math.max(0.35, 0.12 * (dmax - dmin));
+  var hi = dmax + pad, lo = dmin - pad;
+  var X = function(d){ return padL + (hi - d) / (hi - lo) * plotW; };
+  var yBot = topH + n * rowH;
+
+  // guides at the four limiting shifts
+  var marks = [
+    { d:S.dHf, c:col.h,  cm:col.h, main:'H', sub:'free',  y:14 },
+    { d:S.dHb, c:col.hg, cm:col.h, main:'H', sub:'bound', y:14 },
+    { d:S.dGf, c:col.g,  cm:col.g, main:'G', sub:'free',  y:31 },
+    { d:S.dGb, c:col.hg, cm:col.g, main:'G', sub:'bound', y:31 }
+  ];
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 4]);
+  marks.forEach(function(m){
+    var x = Math.round(X(m.d)) + 0.5;
+    ctx.globalAlpha = 0.45; ctx.strokeStyle = m.c;
+    ctx.beginPath(); ctx.moveTo(x, m.y + 5); ctx.lineTo(x, yBot); ctx.stroke();
+  });
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+
+  // spectra
+  var nCols = Math.max(2, Math.round(plotW * dpr));
+  var hzCol = (hi - lo) * S.mhz / nCols;
+  var nsub = Math.max(1, Math.min(12, Math.ceil(hzCol / (LW / 6))));
+  var nuHi = hi * S.mhz, px = plotW / nCols;
+
+  function trace(conc, pb, kfb, kbf, dF, dB){
+    var out = new Float32Array(nCols), nuF = dF * S.mhz, nuB = dB * S.mhz, j, s, m, v;
+    for (j = 0; j < nCols; j++){
+      m = 0;
+      for (s = 0; s < nsub; s++){
+        v = lineshape(nuHi - (j + (s + 0.5) / nsub) * hzCol, nuF, nuB, pb, kfb, kbf);
+        if (v > m) m = v;
+      }
+      out[j] = m * conc;
+    }
+    // make sure the tips of sharp lines are not missed between samples
+    [nuF, nuB, (1 - pb) * nuF + pb * nuB].forEach(function(nu){
+      var jj = Math.floor((nuHi - nu) / hzCol);
+      if (jj >= 0 && jj < nCols){
+        var vv = lineshape(nu, nuF, nuB, pb, kfb, kbf) * conc;
+        if (vv > out[jj]) out[jj] = vv;
+      }
+    });
+    return out;
+  }
+
+  function paint(tr, base, scale, cFree, dF, dB, merged){
+    var xf = X(dF), xb = X(dB), ink = cFree, j, pen = false, x, y;
+    if (Math.abs(xf - xb) >= 1 && merged < 1){
+      ink = ctx.createLinearGradient(xf, 0, xb, 0);
+      ink.addColorStop(0, cFree); ink.addColorStop(1, blend(col.hg, cFree, merged));
+    }
+    ctx.save();
+    ctx.beginPath(); ctx.rect(padL, base - rowH + 2, plotW, rowH); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(padL, base);
+    for (j = 0; j < nCols; j++) ctx.lineTo(padL + (j + 0.5) * px, base - tr[j] * scale);
+    ctx.lineTo(padL + plotW, base); ctx.closePath();
+    ctx.globalAlpha = 0.18; ctx.fillStyle = ink; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.6; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (j = 0; j < nCols; j++){
+      x = padL + (j + 0.5) * px; y = tr[j] * scale;
+      if (y > 0.35){
+        if (!pen){ ctx.moveTo(x - px, base - (j ? tr[j - 1] * scale : 0)); pen = true; }
+        ctx.lineTo(x, base - y);
+      } else if (pen){ ctx.lineTo(x, base - y); pen = false; }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // k (slider) is the forward rate constant, H + G -> HG, in M^-1 s^-1; the reverse one is k / K
+  var K = Math.pow(10, S.logK), kon = Math.pow(10, S.logk), koff = kon / K;
+  var tH = S.titrant === 'H';
+  var cA = (tH ? S.c0G : S.c0H) * 1e-3;                       // analyte, M
+  var ref = Math.max(1, eqs[n - 1]) * cA * 1e3 / R2;          // tallest sharp line possible
+  var scale = 0.70 * rowH * ZOOMS[S.zoom] / ref;              // leaves room for the dot above the tallest line
+
+  // tops of the signals in one trace (at most two for a two-site exchange)
+  function tops(tr){
+    var out = [], j, y;
+    for (j = 1; j < nCols - 1; j++){
+      if (tr[j] > tr[j - 1] && tr[j] >= tr[j + 1]){
+        y = tr[j] * scale;
+        if (y >= 1.2) out.push({ x: padL + (j + 0.5) * px, y: y });
+      }
+    }
+    return out;
+  }
+
+  ctx.font = '500 11px ' + font; ctx.textBaseline = 'alphabetic';
+  eqs.forEach(function(e, i){
+    var base = yBot - i * rowH;
+    var cT = e * cA, H0 = tH ? cT : cA, G0 = tH ? cA : cT;
+    var HG = bound(H0, G0, K), Hf = Math.max(0, H0 - HG), Gf = Math.max(0, G0 - HG);
+    ctx.strokeStyle = col.muted; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, Math.round(base) + 0.5); ctx.lineTo(padL + plotW, Math.round(base) + 0.5); ctx.stroke();
+    ctx.globalAlpha = 1;
+    var dots = [], tr, mg;
+    // a dot only where the colour of the line does not say whose signal it is: on the green
+    // (bound) signals, blue for H and red for G; it fades as the signal takes its molecule's colour
+    function mark(tr, c, dF, dB, mg){
+      var xf = X(dF), xb = X(dB);
+      if (Math.abs(xb - xf) < 1) return;
+      tops(tr).forEach(function(p){
+        var green = Math.min(1, Math.max(0, (p.x - xf) / (xb - xf))) * (1 - mg);
+        p.a = Math.min(1, Math.max(0, (green - 0.25) / 0.5));
+        p.c = c;
+        if (p.a > 0.02) dots.push(p);
+      });
+    }
+    if (H0 > 0){
+      tr = trace(H0 * 1e3, HG / H0, kon * Gf, koff, S.dHf, S.dHb);
+      mg = merged(kon * Gf + koff, S.dHf - S.dHb);
+      paint(tr, base, scale, col.h, S.dHf, S.dHb, mg);
+      mark(tr, col.h, S.dHf, S.dHb, mg);
+    }
+    if (G0 > 0){
+      tr = trace(G0 * 1e3, HG / G0, kon * Hf, koff, S.dGf, S.dGb);
+      mg = merged(kon * Hf + koff, S.dGf - S.dGb);
+      paint(tr, base, scale, col.g, S.dGf, S.dGb, mg);
+      mark(tr, col.g, S.dGf, S.dGb, mg);
+    }
+    dots.forEach(function(d, n){
+      var cy = Math.max(base - d.y - 7, base - rowH + 5), m;
+      for (m = 0; m < n; m++) if (Math.abs(dots[m].x - d.x) < 8.5 && Math.abs(dots[m].cy - cy) < 8.5) cy = dots[m].cy - 9;
+      d.cy = cy;
+      ctx.globalAlpha = d.a;
+      ctx.beginPath(); ctx.arc(d.x, cy, 4, 0, TAU);
+      ctx.fillStyle = d.c; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = col.card; ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+    ctx.fillStyle = col.muted; ctx.textAlign = 'right';
+    ctx.fillText(trim(e), padL - 7, base + 4);
+  });
+
+  // what the numbers on the left are
+  ctx.textAlign = 'left'; ctx.font = '600 10px ' + font; ctx.fillStyle = col.muted;
+  ctx.fillText('equiv', 1, 13);
+  ctx.fillText('of', 1, 26);
+  ctx.font = '700 11px ' + font; ctx.fillStyle = tH ? col.h : col.g;
+  ctx.fillText(S.titrant, 13, 26);
+
+  // peak labels
+  marks.forEach(function(m){
+    ctx.font = '700 14px ' + font; var w1 = ctx.measureText(m.main).width;
+    ctx.font = '600 10px ' + font; var w2 = m.sub ? ctx.measureText(m.sub).width + 1.5 : 0;
+    var x = X(m.d) - (m.sub ? w1 / 2 : (w1 + w2) / 2);
+    x = Math.max(padL - 4, Math.min(W - 2 - w1 - w2, x));
+    ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = col.card; ctx.lineWidth = 4; ctx.fillStyle = m.cm;   // letter in the colour of its molecule
+    ctx.font = '700 14px ' + font; ctx.strokeText(m.main, x, m.y); ctx.fillText(m.main, x, m.y);
+    if (m.sub){
+      ctx.fillStyle = m.c;                                                   // free / bound in the colour of the state
+      ctx.font = '600 10px ' + font;
+      ctx.strokeText(m.sub, x + w1 + 1.5, m.y + 3); ctx.fillText(m.sub, x + w1 + 1.5, m.y + 3);
+    }
+  });
+
+  // chemical-shift axis (high ppm on the left)
+  var span = hi - lo, tsteps = [0.1, 0.2, 0.5, 1, 2, 5, 10], ts = 10, k;
+  for (k = 0; k < tsteps.length; k++) if (span / tsteps[k] <= Math.max(3, plotW / 55)) { ts = tsteps[k]; break; }
+  ctx.strokeStyle = col.muted; ctx.fillStyle = col.muted; ctx.lineWidth = 1; ctx.textAlign = 'center';
+  ctx.font = '500 11px ' + font;
+  for (var t = Math.ceil(lo / ts - 1e-9) * ts; t <= hi + 1e-9; t += ts){
+    var xt = Math.round(X(t)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(xt, yBot + 1); ctx.lineTo(xt, yBot + 6); ctx.stroke();
+    ctx.fillText(ts < 1 ? t.toFixed(1) : String(Math.round(t)), xt, yBot + 17);
+  }
+  ctx.fillText('δ (ppm)', padL + plotW / 2, yBot + 37);
+}
+
+/* ---------- controls ---------- */
+
+function fmtK(k){
+  if (k < 1) return k.toFixed(2);
+  if (k < 10) return k.toFixed(1);
+  if (k < 1000) return String(Math.round(k));
+  var e = Math.floor(Math.log10(k) + 1e-9), m = k / Math.pow(10, e);
+  if (m >= 9.95){ m = 1; e += 1; }
+  return m.toFixed(1) + ' × 10<sup>' + e + '</sup>';
+}
+
+var TEMP = 298.15, RT = 1.987204e-3 * TEMP;       // 25 °C; RT in kcal/mol
+// Free energy of activation from the Eyring equation (1 M standard state), kcal/mol
+function eyring(k){ return RT * Math.log(1.380649e-23 * TEMP / (6.62607015e-34 * k)); }
+// Standard free energy of binding, -RT ln K, kcal/mol
+function dG0(logK){ return -RT * Math.LN10 * logK; }
+function signed(x){ return x.toFixed(1).replace('-', '−'); }
+
+// ΔG‡ = GA − GB·log k (Eyring) and ΔG° = −GB·log K, in kcal/mol at 25 °C
+var GA = RT * Math.log(1.380649e-23 * TEMP / 6.62607015e-34), GB = RT * Math.LN10;
+
+// Ticks for a slider running from lo to hi (log10 units). Above the track: whole kcal/mol;
+// below: whole decades. Each list holds {v: position in log units, t: label, off: faded}.
+function unitTicks(lo, hi, gOf, vOf, off){
+  var g1 = gOf(lo), g2 = gOf(hi), out = [], g;
+  for (g = Math.ceil(Math.min(g1, g2) - 1e-9); g <= Math.max(g1, g2) + 1e-9; g++){
+    out.push({ v: vOf(g), t: String(g).replace('-', '−'), off: !!(off && off(vOf(g))) });
+  }
+  return out;
+}
+function decadeTicks(lo, hi, label, off){
+  var out = [], e;
+  for (e = Math.ceil(lo - 1e-9); e <= hi + 1e-9; e++) out.push({ v: e, t: label(e), off: !!(off && off(e)) });
+  return out;
+}
+function buildScale(id, lo, hi, top, bot){
+  var box = $(id).parentNode, a = '', b = '', tk = '';
+  function at(q){ return ' style="left:' + ((q.v - lo) / (hi - lo) * 100).toFixed(2) + '%"'; }
+  top.forEach(function(q){ a += '<span' + (q.off ? ' class="off"' : '') + at(q) + '>' + q.t + '</span>'; tk += '<i class="t"' + at(q) + '></i>'; });
+  bot.forEach(function(q){ b += '<span' + (q.off ? ' class="off"' : '') + at(q) + '>' + q.t + '</span>'; tk += '<i class="b"' + at(q) + '></i>'; });
+  box.previousElementSibling.innerHTML = a;
+  box.nextElementSibling.innerHTML = b;
+  box.querySelector('.ticks').innerHTML = tk;
+}
+buildScale('logK', 1, 8,
+  unitTicks(1, 8, function(v){ return -GB * v; }, function(g){ return -g / GB; }),
+  decadeTicks(1, 8, function(e){ return String(e); }));
+
+// log10 of the forward rate constant at which the signals coalesce, averaged over the titration:
+// exchange rate k([partner] + 1/K) = sqrt(2)·π·Δν, each signal weighted by p_free · p_bound
+function coalCentre(){
+  var K = Math.pow(10, S.logK), tH = S.titrant === 'H', cA = (tH ? S.c0G : S.c0H) * 1e-3;
+  var dnH = Math.abs(S.dHf - S.dHb) * S.mhz, dnG = Math.abs(S.dGf - S.dGb) * S.mhz, sum = 0, sw = 0;
+  eqList().forEach(function(e){
+    if (e <= 0) return;
+    var cT = e * cA, H0 = tH ? cT : cA, G0 = tH ? cA : cT, HG = bound(H0, G0, K);
+    var Hf = Math.max(0, H0 - HG), Gf = Math.max(0, G0 - HG), pb, w;
+    if (dnH > 0){ pb = HG / H0; w = pb * (1 - pb); sum += w * Math.log10(Math.SQRT2 * Math.PI * dnH / (Gf + 1 / K)); sw += w; }
+    if (dnG > 0){ pb = HG / G0; w = pb * (1 - pb); sum += w * Math.log10(Math.SQRT2 * Math.PI * dnG / (Hf + 1 / K)); sw += w; }
+  });
+  return sw > 0 ? sum / sw : 7;
+}
+
+// The rate scale follows the system: 3.5 decades either side of coalescence, so the left end is
+// slow exchange, the middle coalescence and the right end fast exchange, whatever K is.
+// The slider cannot go past ΔG‡ = 0, i.e. k = kB·T/h (log k = GA/GB): the track ends there.
+var HALF = 3.5, LOGKMAX = GA / GB, kLo = null;
+function setRateScale(){
+  var c = Math.round(coalCentre() * 100) / 100, lo = c - HALF, hi = c + HALF;
+  var top = Math.min(hi, LOGKMAX), posMax = Math.max(0, Math.min(1, (LOGKMAX - lo) / (hi - lo)));
+  if (S.pos > posMax){ S.pos = posMax; $('rate').value = posMax; }
+  S.logk = Math.min(LOGKMAX, lo + (hi - lo) * S.pos);
+  if (lo === kLo) return;
+  kLo = lo;
+  $('rate').parentNode.querySelector('.track').style.right = 'calc((100% - 30px) * ' + (1 - posMax).toFixed(4) + ')';
+  buildScale('rate', lo, hi,
+    unitTicks(lo, top, function(v){ return GA - GB * v; }, function(g){ return (GA - g) / GB; }),
+    decadeTicks(lo, top, function(e){ return '10<sup>' + String(e).replace('-', '−') + '</sup>'; }));
+}
+
+function refresh(){
+  var tH = S.titrant === 'H';
+  $('c0H').hidden = tH;  $('tagH').hidden = !tH;
+  $('c0G').hidden = !tH; $('tagG').hidden = tH;
+  $('titH').setAttribute('aria-pressed', String(tH));
+  $('titG').setAttribute('aria-pressed', String(!tH));
+  setRateScale();
+  var kf = Math.pow(10, S.logk);
+  $('kOut').innerHTML = '<i>k</i> = ' + fmtK(kf) + ' M<sup>−1</sup> s<sup>−1</sup>';
+  $('gOut').innerHTML = 'Δ<i>G</i><sup>‡</sup> = ' + signed(eyring(kf)) + ' kcal/mol';
+  $('rate').setAttribute('aria-valuetext', 'k = 10^' + S.logk.toFixed(1) + ' per molar per second');
+  $('affOut').innerHTML = 'log <i>K</i> = ' + S.logK.toFixed(1) + ' <small>(<i>K</i> in M<sup>−1</sup>)</small>';
+  $('dg0Out').innerHTML = 'Δ<i>G</i>° = ' + signed(dG0(S.logK)) + ' kcal/mol';
+  $('zVal').textContent = '×' + ZOOMS[S.zoom];
+  $('zOut').disabled = S.zoom === 0;
+  $('zIn').disabled = S.zoom === ZOOMS.length - 1;
+  schedule();
+}
+
+function read(){
+  Object.keys(LIM).forEach(function(id){
+    var v = parseFloat($(id).value);
+    if (isFinite(v)) S[id] = Math.min(LIM[id][1], Math.max(LIM[id][0], v));
+  });
+  var p = parseFloat($('rate').value);
+  if (isFinite(p)) S.pos = Math.min(1, Math.max(0, p));
+  refresh();
+}
+
+Object.keys(LIM).forEach(function(id){
+  $(id).addEventListener('input', read);
+  // once a value is committed, show what is actually used (limits, and at most 20 steps)
+  $(id).addEventListener('change', function(){
+    read(); S.stepEq = stepEff();
+    Object.keys(LIM).forEach(function(f){ if (parseFloat($(f).value) !== S[f]) $(f).value = S[f]; });
+  });
+});
+$('rate').addEventListener('input', read);
+$('titH').addEventListener('click', function(){ S.titrant = 'H'; refresh(); });
+$('titG').addEventListener('click', function(){ S.titrant = 'G'; refresh(); });
+$('zIn').addEventListener('click', function(){ if (S.zoom < ZOOMS.length - 1) S.zoom++; refresh(); });
+$('zOut').addEventListener('click', function(){ if (S.zoom > 0) S.zoom--; refresh(); });
+
+var lastW = 0;
+if (window.ResizeObserver){
+  new ResizeObserver(function(){ if (cw.clientWidth !== lastW){ lastW = cw.clientWidth; schedule(); } }).observe(cw);
+  new ResizeObserver(schedule).observe(epw);
+}
+window.addEventListener('resize', schedule);
+if (window.matchMedia){
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', schedule);
+}
+if (window.MutationObserver){
+  new MutationObserver(schedule).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+}
+
+read();
+})();
+</script>
