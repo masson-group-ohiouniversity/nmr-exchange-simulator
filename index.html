@@ -524,12 +524,25 @@ function draw(){
   ctx.font = '700 11px ' + font; ctx.fillStyle = tH ? col.h : col.g;
   ctx.fillText(S.titrant, 13, 26);
 
-  // peak labels
+  // peak labels: the letter sits on its guide line; when the free and bound labels of one
+  // molecule would run into each other they move apart, each staying on its own side
+  var xMin = padL - 4, xMax = W - 2, labGap = 6;
   marks.forEach(function(m){
-    ctx.font = '700 14px ' + font; var w1 = ctx.measureText(m.main).width;
-    ctx.font = '600 10px ' + font; var w2 = m.sub ? ctx.measureText(m.sub).width + 1.5 : 0;
-    var x = X(m.d) - (m.sub ? w1 / 2 : (w1 + w2) / 2);
-    x = Math.max(padL - 4, Math.min(W - 2 - w1 - w2, x));
+    ctx.font = '700 14px ' + font; m.w1 = ctx.measureText(m.main).width;
+    ctx.font = '600 10px ' + font; m.w = m.w1 + 1.5 + ctx.measureText(m.sub).width;
+    m.x = Math.max(xMin, Math.min(xMax - m.w, X(m.d) - m.w1 / 2));
+  });
+  [[marks[0], marks[1]], [marks[2], marks[3]]].forEach(function(pr){
+    var a = pr[0], b = pr[1], over;                    // a = the one on the left (higher shift)
+    if (b.d > a.d){ a = pr[1]; b = pr[0]; }
+    over = a.x + a.w + labGap - b.x;
+    if (over <= 0) return;
+    a.x -= over / 2; b.x += over / 2;
+    if (b.x + b.w > xMax){ a.x -= b.x + b.w - xMax; b.x = xMax - b.w; }
+    if (a.x < xMin){ b.x = Math.min(xMax - b.w, b.x + xMin - a.x); a.x = xMin; }
+  });
+  marks.forEach(function(m){
+    var x = m.x, w1 = m.w1;
     ctx.textAlign = 'left'; ctx.lineJoin = 'round';
     ctx.strokeStyle = col.card; ctx.lineWidth = 4; ctx.fillStyle = m.cm;   // letter in the colour of its molecule
     ctx.font = '700 14px ' + font; ctx.strokeText(m.main, x, m.y); ctx.fillText(m.main, x, m.y);
