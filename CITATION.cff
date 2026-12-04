@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use this simulator in teaching or in published work, please cite it as below."
+title: "NMR exchange simulator: slow, intermediate and fast exchange in host–guest titrations"
+type: software
+authors:
+  - family-names: Masson
+    given-names: Eric
+    affiliation: "Department of Chemistry and Biochemistry, Ohio University"
+    # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"
+version: 1.0.0
+date-released: 2026-12-03
+license: MIT
+repository-code: "https://github.com/masson-group-ohiouniversity/nmr-exchange-simulator"
+url: "https://masson-group-ohiouniversity.github.io/nmr-exchange-simulator/"
+abstract: >-
+  A one-page simulator for teaching slow, intermediate and fast exchange in
+  host–guest NMR titrations. For the 1:1 equilibrium H + G ⇌ HG it draws the
+  stacked spectra of a titration, with one singlet for the host and one for the
+  guest, from the concentrations, the chemical shifts of the free and bound
+  states, the binding constant K, the forward rate constant k and the
+  spectrometer frequency. Either species can be the titrant. Each signal is the
+  two-site exchange lineshape (Bloch–McConnell) between its free and bound
+  states, so line broadening and coalescence come out of the calculation. Two
+  sliders set k and K; their scales also give the free energy of activation
+  (Eyring equation) and the free energy of binding at 25 °C, and an energy
+  profile of H + G → HG follows both. The simulator is a single HTML file with
+  no dependencies: it runs in any browser, on a phone or a computer, and
+  offline. Live page:
+  https://masson-group-ohiouniversity.github.io/nmr-exchange-simulator/
+keywords:
+  - NMR spectroscopy
+  - chemical exchange
+  - host–guest chemistry
+  - supramolecular chemistry
+  - binding constant
+  - titration
+  - coalescence
+  - Bloch–McConnell equations
+  - Eyring equation
+  - chemistry education

@@ -35,6 +35,11 @@ To use it offline, download `index.html` and open it.
   shifts and the spectrometer frequency. The slider stops where ΔG‡ would fall
   below zero.
 
+## How to cite
+
+If you use the simulator in teaching or in published work, please cite it.
+The "Cite this repository" button on the GitHub page gives the reference.
+
 ## License
 
 MIT, see `LICENSE`.
