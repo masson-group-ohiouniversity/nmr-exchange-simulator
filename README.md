@@ -1,5 +1,7 @@
 # NMR exchange simulator
 
+[![DOI](https://zenodo.org/badge/github/1476153143.svg)](https://doi.org/10.5281/zenodo.24815137)
+
 A one-page simulator for teaching slow, intermediate and fast exchange in
 host–guest NMR titrations.
 
@@ -37,7 +39,11 @@ To use it offline, download `index.html` and open it.
 
 ## How to cite
 
-If you use the simulator in teaching or in published work, please cite it.
+If you use the simulator in teaching or in published work, please cite it:
+
+Masson, E. *NMR exchange simulator*, version 1.0.0; Zenodo, 2026.
+https://doi.org/10.5281/zenodo.24815138
+
 The "Cite this repository" button on the GitHub page gives the reference.
 
 ## License
