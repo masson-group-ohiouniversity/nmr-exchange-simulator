@@ -8,7 +8,7 @@ authors:
     affiliation: "Department of Chemistry and Biochemistry, Ohio University"
     # orcid: "https://orcid.org/XXXX-XXXX-XXXX-XXXX"
 version: 1.0.0
-date-released: 2026-12-03
+date-released: 2026-12-04
 license: MIT
 repository-code: "https://github.com/masson-group-ohiouniversity/nmr-exchange-simulator"
 url: "https://masson-group-ohiouniversity.github.io/nmr-exchange-simulator/"
